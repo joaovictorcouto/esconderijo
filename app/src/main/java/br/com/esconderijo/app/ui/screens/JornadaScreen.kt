@@ -68,7 +68,8 @@ fun JornadaScreen(state: EsconderijoUiState) {
             proximoMarco = state.contador.proximoMarco,
             marcosAlcancados = state.contador.marcosAlcancados,
             brilhoCeu = state.contador.brilhoCeu,
-            recaidaHoje = state.contador.recaidaHoje
+            recaidaHoje = state.contador.recaidaHoje,
+            animarSubidaToken = state.animarSubidaToken
         )
 
         // Recordes

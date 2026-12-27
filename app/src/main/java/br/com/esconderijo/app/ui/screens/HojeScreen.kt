@@ -140,14 +140,14 @@ fun HojeScreen(
             )
         }
 
-        // Escada animada (janela parcial)
+        // Escada animada (visão reduzida: 2 atrás e 2 na frente; toque abre visão inteira)
         EscadaJanelaCard(
             totalDiasLimpos = state.contador.totalDiasLimpos,
             proximoMarco = state.contador.proximoMarco,
             marcosAlcancados = state.contador.marcosAlcancados,
             brilhoCeu = state.contador.brilhoCeu,
             recaidaHoje = state.contador.recaidaHoje,
-            onClickMarco = { onAbrirJornada() }
+            animarSubidaToken = state.animarSubidaToken
         )
 
         // Check-in diário

@@ -39,12 +39,14 @@ data class EsconderijoUiState(
     val devocionaisLidos: List<DevocionalLidoEntity> = emptyList(),
     val contador: ResumoContador = CalculadoraContador.calcular(0L, 0L, emptySet()),
     val mapaRisco: MapaRiscoResumo = MapaRiscoResumo(emptyList(), emptyList(), 0f, 0),
-    val versiculoDoDia: Versiculo = VersiculosCentrais.todos.first()
+    val versiculoDoDia: Versiculo = VersiculosCentrais.todos.first(),
+    val animarSubidaToken: Int = 0
 )
 
 class EsconderijoViewModel(application: Application) : AndroidViewModel(application) {
     private val repo = (application as EsconderijoApp).repository
     private val hojeEpochDay = LocalDate.now().toEpochDay()
+    private val _animarSubidaToken = kotlinx.coroutines.flow.MutableStateFlow(0)
 
     init {
         viewModelScope.launch {
@@ -70,7 +72,7 @@ class EsconderijoViewModel(application: Application) : AndroidViewModel(applicat
         Quad(missoes, devocionais, guardiao, config)
     }
 
-    val uiState: StateFlow<EsconderijoUiState> = combine(baseDadosFlow, suporteFlow) { base, sup ->
+    val uiState: StateFlow<EsconderijoUiState> = combine(baseDadosFlow, suporteFlow, _animarSubidaToken) { base, sup, animToken ->
         val pacto = base.a ?: PactoEntity()
         val checkIns = base.b
         val recaidas = base.c
@@ -99,7 +101,8 @@ class EsconderijoViewModel(application: Application) : AndroidViewModel(applicat
             devocionaisLidos = sup.b,
             contador = contador,
             mapaRisco = mapaRisco,
-            versiculoDoDia = VersiculosCentrais.versiculoDoDia(hojeEpochDay)
+            versiculoDoDia = VersiculosCentrais.versiculoDoDia(hojeEpochDay),
+            animarSubidaToken = animToken
         )
     }.stateIn(
         scope = viewModelScope,
@@ -168,6 +171,7 @@ class EsconderijoViewModel(application: Application) : AndroidViewModel(applicat
                     nota = nota.trim()
                 )
             )
+            _animarSubidaToken.value += 1
         }
     }
 

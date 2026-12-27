@@ -1,14 +1,46 @@
 package br.com.esconderijo.app.domain
 
 object MarcosJornada {
-    val DIAS = listOf(1, 7, 14, 30, 60, 90, 180)
+    val FIXOS = listOf(7, 14, 30, 60, 90)
+    val DIAS = listOf(7, 14, 30, 60, 90, 120, 150, 180)
+
+    fun ehMarco(dia: Int): Boolean {
+        if (dia <= 0) return false
+        return dia in FIXOS || (dia > 90 && dia % 30 == 0)
+    }
+
+    /**
+     * Quantidade de pedras no altar daquele marco:
+     * 7 -> 1, 14 -> 2, 30 -> 3, 60 -> 4, 90 -> 5, 120 -> 6, ... (+1 a cada 30 dias).
+     */
+    fun quantidadePedras(marco: Int): Int {
+        return when {
+            marco < 7 -> 0
+            marco == 7 -> 1
+            marco == 14 -> 2
+            marco == 30 -> 3
+            marco == 60 -> 4
+            marco == 90 -> 5
+            marco > 90 -> 5 + ((marco - 90) / 30)
+            else -> 0
+        }
+    }
 
     fun proximoMarco(totalDias: Int): Int {
-        return DIAS.firstOrNull { it > totalDias } ?: ((totalDias / 30 + 1) * 30)
+        val fixo = FIXOS.firstOrNull { it > totalDias }
+        if (fixo != null) return fixo
+        return ((totalDias / 30) + 1) * 30
     }
 
     fun marcosAlcancados(totalDias: Int): List<Int> {
-        return DIAS.filter { totalDias >= it }
+        if (totalDias < 7) return emptyList()
+        val lista = FIXOS.filter { it <= totalDias }.toMutableList()
+        var m = 120
+        while (m <= totalDias) {
+            lista.add(m)
+            m += 30
+        }
+        return lista
     }
 }
 
@@ -25,7 +57,7 @@ data class ResumoContador(
 /**
  * Calcula o contador duplo da jornada.
  * - O total de dias limpos nunca zera em caso de recaida.
- * - Os marcos de altar (1, 7, 14, 30, 60, 90, 180) usam o total e nunca sao desfeitos.
+ * - Os marcos de altar (7, 14, 30, 60, 90 e de 30 em 30) usam o total e nunca sao desfeitos.
  * - O ceu clareia progressivamente ate um limite suave (nunca por completo).
  */
 object CalculadoraContador {
@@ -40,7 +72,7 @@ object CalculadoraContador {
                 totalDiasLimpos = 0,
                 maiorSequencia = 0,
                 recaidaHoje = false,
-                proximoMarco = MarcosJornada.DIAS.first(),
+                proximoMarco = MarcosJornada.FIXOS.first(),
                 marcosAlcancados = emptyList(),
                 brilhoCeu = 0f
             )
@@ -67,8 +99,6 @@ object CalculadoraContador {
             dia++
         }
 
-        // Em caso de recaida hoje, o usuario recomeca no dia 1 (acolhimento)
-        // enquanto o bonequinho fica sentado no degrau atual e o total permanece intacto.
         val sequenciaExibida = if (recaidaHoje) 1 else runAtual.coerceAtLeast(1)
         val totalExibido = totalLimpos.coerceAtLeast(if (recaidaHoje) 0 else 1)
 

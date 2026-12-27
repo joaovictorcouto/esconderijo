@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fundo_noite">#22313C</color>
+    <color name="fundo_noite_escuro">#141E26</color>
+    <color name="areia">#F2ECE1</color>
+    <color name="dourado_fosco">#C9AE6D</color>
+</resources>

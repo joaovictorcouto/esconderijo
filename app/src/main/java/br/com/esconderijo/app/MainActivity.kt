@@ -5,10 +5,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -20,6 +21,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -31,7 +35,18 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import br.com.esconderijo.app.ui.navigation.AppRoute
 import br.com.esconderijo.app.ui.navigation.TabRoute
+import br.com.esconderijo.app.ui.screens.AjustesScreen
+import br.com.esconderijo.app.ui.screens.CheckInScreen
+import br.com.esconderijo.app.ui.screens.EditarPactoScreen
+import br.com.esconderijo.app.ui.screens.EmergenciaScreen
+import br.com.esconderijo.app.ui.screens.GuardiaoScreen
 import br.com.esconderijo.app.ui.screens.HojeScreen
+import br.com.esconderijo.app.ui.screens.JornadaScreen
+import br.com.esconderijo.app.ui.screens.OnboardingScreen
+import br.com.esconderijo.app.ui.screens.PalavraScreen
+import br.com.esconderijo.app.ui.screens.ProtecaoDnsScreen
+import br.com.esconderijo.app.ui.screens.RecaidaScreen
+import br.com.esconderijo.app.ui.screens.TravaScreen
 import br.com.esconderijo.app.ui.theme.BordaSuave
 import br.com.esconderijo.app.ui.theme.DouradoFosco
 import br.com.esconderijo.app.ui.theme.EsconderijoTheme
@@ -55,10 +70,33 @@ class MainActivity : AppCompatActivity() {
 @Composable
 private fun EsconderijoShell(viewModel: EsconderijoViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsState()
+    var desbloqueado by remember { mutableStateOf(false) }
+
+    if (state.carregando) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(FundoNoite),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator(color = DouradoFosco)
+        }
+        return
+    }
+
+    if (state.config.travaAtiva && !desbloqueado && state.config.pinHash.isNotBlank()) {
+        TravaScreen(
+            config = state.config,
+            onDesbloqueado = { desbloqueado = true }
+        )
+        return
+    }
+
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
     val showBottomBar = TabRoute.items.any { it.route == currentRoute }
+    val rotaInicial = if (state.pacto.onboardingConcluido) TabRoute.Hoje.route else AppRoute.ONBOARDING
 
     Scaffold(
         containerColor = FundoNoite,
@@ -101,9 +139,23 @@ private fun EsconderijoShell(viewModel: EsconderijoViewModel = viewModel()) {
     ) { padding ->
         NavHost(
             navController = navController,
-            startDestination = TabRoute.Hoje.route,
+            startDestination = rotaInicial,
             modifier = Modifier.padding(padding)
         ) {
+            composable(AppRoute.ONBOARDING) {
+                OnboardingScreen(
+                    onConcluir = { motivos, gatilhos, horarios, se, entao, gNome, gTel ->
+                        viewModel.concluirOnboarding(motivos, gatilhos, horarios, se, entao, gNome, gTel) {
+                            navController.navigate(TabRoute.Hoje.route) {
+                                popUpTo(AppRoute.ONBOARDING) { inclusive = true }
+                            }
+                        }
+                    },
+                    onConfigurarTravaDepois = {
+                        navController.navigate(AppRoute.AJUSTES)
+                    }
+                )
+            }
             composable(TabRoute.Hoje.route) {
                 HojeScreen(
                     state = state,
@@ -114,31 +166,73 @@ private fun EsconderijoShell(viewModel: EsconderijoViewModel = viewModel()) {
                     onAlternarMissao = { viewModel.alternarMissao(it) }
                 )
             }
-            composable(TabRoute.Jornada.route) { PlaceholderTab("Jornada", "Escada completa e mapa de risco") }
-            composable(TabRoute.Palavra.route) { PlaceholderTab("Palavra", "Trilha de 30 dias") }
-            composable(TabRoute.Guardiao.route) { PlaceholderTab("Guardião", "Pessoa de confiança") }
-            composable(AppRoute.EMERGENCIA) { PlaceholderTab("Emergência", "Em construção") }
-            composable(AppRoute.CHECKIN) { PlaceholderTab("Check-in", "Em construção") }
-            composable(AppRoute.AJUSTES) { PlaceholderTab("Ajustes", "Em construção") }
+            composable(TabRoute.Jornada.route) {
+                JornadaScreen(state = state)
+            }
+            composable(TabRoute.Palavra.route) {
+                PalavraScreen(
+                    state = state,
+                    onMarcarLido = { viewModel.marcarDevocionalLido(it) }
+                )
+            }
+            composable(TabRoute.Guardiao.route) {
+                GuardiaoScreen(
+                    state = state,
+                    onSalvarGuardiao = { nome, tel -> viewModel.salvarGuardiao(nome, tel) }
+                )
+            }
+            composable(AppRoute.EMERGENCIA) {
+                EmergenciaScreen(
+                    state = state,
+                    onVontadePassou = { duracao ->
+                        viewModel.registrarEmergencia(superada = true, duracaoSegundos = duracao)
+                        navController.popBackStack()
+                    },
+                    onHojeEuCai = {
+                        navController.navigate(AppRoute.RECAIDA)
+                    },
+                    onVoltar = { navController.popBackStack() }
+                )
+            }
+            composable(AppRoute.CHECKIN) {
+                CheckInScreen(
+                    checkInAtual = state.checkInHoje,
+                    onSalvar = { v, h, s, g, n -> viewModel.salvarCheckIn(v, h, s, g, n) },
+                    onHojeEuCai = { navController.navigate(AppRoute.RECAIDA) },
+                    onVoltar = { navController.popBackStack() }
+                )
+            }
+            composable(AppRoute.RECAIDA) {
+                RecaidaScreen(
+                    state = state,
+                    onRecomecarHoje = { antes, gatilho, mudanca ->
+                        viewModel.registrarRecaida(antes, gatilho, mudanca)
+                        navController.navigate(TabRoute.Hoje.route) {
+                            popUpTo(TabRoute.Hoje.route) { inclusive = true }
+                        }
+                    },
+                    onVoltar = { navController.popBackStack() }
+                )
+            }
+            composable(AppRoute.AJUSTES) {
+                AjustesScreen(
+                    state = state,
+                    onSalvarConfig = { viewModel.salvarConfiguracao(it) },
+                    onAbrirEditarPacto = { navController.navigate(AppRoute.EDITAR_PACTO) },
+                    onAbrirProtecaoDns = { navController.navigate(AppRoute.PROTECAO_DNS) },
+                    onVoltar = { navController.popBackStack() }
+                )
+            }
+            composable(AppRoute.PROTECAO_DNS) {
+                ProtecaoDnsScreen(onVoltar = { navController.popBackStack() })
+            }
+            composable(AppRoute.EDITAR_PACTO) {
+                EditarPactoScreen(
+                    pactoAtual = state.pacto,
+                    onSalvar = { viewModel.salvarPacto(it) },
+                    onVoltar = { navController.popBackStack() }
+                )
+            }
         }
-    }
-}
-
-@Composable
-private fun PlaceholderTab(title: String, subtitle: String) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(FundoNoite)
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(text = title, style = MaterialTheme.typography.headlineMedium)
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(top = 8.dp)
-        )
     }
 }
